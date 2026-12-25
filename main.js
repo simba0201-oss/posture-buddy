@@ -20,6 +20,11 @@ function saveSettings() {
   fs.writeFileSync(SETTINGS_PATH, JSON.stringify(settings));
 }
 
+// ── 오늘은 건너뛰기: 누른 날짜를 저장해 두고, 날짜가 바뀌면 저절로 풀림 ──
+function isSkippedToday() {
+  return settings.skipDate === new Date().toDateString();
+}
+
 // ── 타이머 ──
 let targetTime = null;
 let ticker = null;
@@ -45,6 +50,12 @@ function stopTimer() {
 }
 
 function check() {
+  if (isSkippedToday()) {
+    targetTime = Date.now() + settings.intervalMinutes * 60 * 1000; // 쉬는 동안 멈춰 두고, 자정이 지나면 처음부터 셈
+    sendTick();
+    if (process.platform === 'darwin') tray.setTitle(' 오늘 쉼');
+    return;
+  }
   const remain = targetTime - Date.now();
   sendTick();
   if (process.platform === 'darwin') {
@@ -100,6 +111,7 @@ function schedulePeek() {
 }
 
 function openPeek() {
+  if (isSkippedToday()) { schedulePeek(); return; } // 오늘은 쉬고 다음 예약만
   // 체조 중이거나 이미 떠 있으면 이번 회차는 건너뛰고 다음 예약
   if ((exerciseWin && !exerciseWin.isDestroyed()) || (peekWin && !peekWin.isDestroyed())) {
     schedulePeek();
@@ -191,11 +203,18 @@ function openSettings() {
 ipcMain.handle('start-timer', (e, minutes) => {
   const m = Number(minutes);
   if (!Number.isFinite(m) || m < 1 || m > 180) return { ok: false }; // 입력 검증
+  settings.skipDate = null; // 직접 '시작'을 누르면 건너뛰기 해제
   startTimer(m);
   return { ok: true };
 });
 ipcMain.handle('stop-timer', () => { stopTimer(); return { ok: true }; });
 ipcMain.handle('close-exercise', () => {
+  if (exerciseWin && !exerciseWin.isDestroyed()) exerciseWin.close();
+  return { ok: true };
+});
+ipcMain.handle('skip-today', () => {
+  settings.skipDate = new Date().toDateString();
+  saveSettings();
   if (exerciseWin && !exerciseWin.isDestroyed()) exerciseWin.close();
   return { ok: true };
 });

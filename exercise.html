@@ -172,7 +172,7 @@
   document.getElementById('skip').addEventListener('click', () => {
     stopped = true;
     speechSynthesis.cancel();
-    window.api.closeExercise();
+    window.api.skipToday();
   });
 
   function chime() {
