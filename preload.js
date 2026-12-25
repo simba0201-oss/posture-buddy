@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld('api', {
   getState: () => ipcRenderer.invoke('get-state'),
   onTick: (callback) => ipcRenderer.on('tick', (e, ms) => callback(ms)),
   closeExercise: () => ipcRenderer.invoke('close-exercise'),
+  skipToday: () => ipcRenderer.invoke('skip-today'),
   setAutoLaunch: (on) => ipcRenderer.invoke('set-autolaunch', on),
   setOpacity: (v) => ipcRenderer.invoke('set-opacity', v),
   closePeek: () => ipcRenderer.invoke('close-peek'),
