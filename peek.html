@@ -57,16 +57,15 @@
   const bubble = document.getElementById('bubble');
   const LINES = ['허리 펴', '허리 펴자', '허리 펴세요'];
 
-  let g = 'f'; // 성별 접두사 (설정에서 읽음)
-  const src = (kind) => 'assets/' + g + '_peek' + (kind ? '_' + kind : '') + '.png';
-
   let hiding = false;
 
   async function start() {
     const st = await window.api.getState();
-    g = st.gender || 'f';
-    girl.src = src('');
-    girl.onerror = () => { g = 'f'; girl.src = src(''); }; // 남자 이미지 없으면 여자로 대체
+    girl.onerror = () => {
+      girl.onerror = null;
+      girl.src = 'assets/sport/' + st.gender + '_peek.png';
+    };
+    girl.src = 'assets/' + st.outfit + '/' + st.gender + '_peek.png';
 
     setTimeout(() => wrap.classList.add('up'), 60);   // 스르륵 등장
     setTimeout(talk, 1100);                            // 올라온 뒤 한마디

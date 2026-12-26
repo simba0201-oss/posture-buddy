@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="assets/figure.css">
 <style>
   html, body { background: transparent; margin: 0; overflow: hidden; }
   body {
@@ -18,17 +19,30 @@
   }
   #count { color: #4a7cff; font-variant-numeric: tabular-nums; }
   /* 포즈 두 장을 겹쳐놓고 투명도로 부드럽게 전환 (크로스페이드) */
-  /* 창 높이에 맞춰 캐릭터가 늘어남 (100vh = 창 세로 전체) */
-  .stage { position: relative; height: calc(100vh - 185px); margin-top: 8px; }
+  /* 안내가 두 줄로 바뀌어도 발 위치와 버튼은 고정한다. */
+  .stage {
+    position: absolute; inset: 86px 0 58px; container-type: size;
+  }
   .stage img {
-    position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-    height: calc(100vh - 185px); -webkit-user-drag: none;
+    position: absolute; bottom: 0; left: 50%; translate: -50% var(--foot-offset, 0%);
+    height: min(100%, 130vw); -webkit-user-drag: none;
     filter: drop-shadow(0 6px 10px rgba(0,0,0,.2));
-    transition: opacity .8s ease;
+    transition: opacity .28s ease;
+  }
+  .stage[data-spin]::before, .stage[data-spin]::after {
+    position: absolute; top: 48%; z-index: 1;
+    color: #007775; background: white; border-radius: 50%;
+    box-shadow: 0 2px 8px #0002; font: bold 6cqh/1.2 sans-serif; width: 7.2cqh;
+  }
+  .stage[data-spin]::before { content: '↺'; right: calc(50% + 16cqh); }
+  .stage[data-spin]::after { content: '↻'; left: calc(50% + 16cqh); }
+  .stage[data-spin="in"]::before { content: '↻'; }
+  .stage[data-spin="in"]::after { content: '↺';
   }
   #skip {
     -webkit-app-region: no-drag;
-    margin-top: 8px; padding: 10px 32px;
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    padding: 10px 32px;
     border: none; border-radius: 18px;
     background: rgba(80,80,80,.75); color: #fff;
     font-size: 15px; cursor: pointer;
@@ -38,21 +52,25 @@
 <body>
   <div class="bubble"><span id="line">준비하세요</span> <span id="count"></span></div>
   <div class="stage">
-    <img id="imgA" src="assets/neck1.png" style="opacity:1">
-    <img id="imgB" src="assets/neck2.png" style="opacity:0">
+    <img class="figure" id="imgA" style="opacity:1">
+    <img class="figure" id="imgB" style="opacity:0">
   </div>
   <button id="skip">오늘은 건너뛰기</button>
 
 <script>
   // ══ 요가 선생님 대본: 말 → 포즈 → 유지시간(초) ══
-  const scripts = {};
-  scripts.f = [
-    { say: '목 스트레칭부터 시작할게요. 어깨에 힘을 빼세요.', pose: 'neck1', hold: 4 },
-    { say: '고개를 천천히 왼쪽으로 기울여 주세요.', pose: 'neck1', hold: 8 },
-    { say: '이제 반대쪽이에요. 오른쪽으로 천천히.', pose: 'neck2', hold: 8 },
-    { say: '한 번 더 왼쪽으로.', pose: 'neck1', hold: 6 },
-    { say: '오른쪽으로.', pose: 'neck2', hold: 6 },
+  // 앞에 -가 붙은 자세는 좌우를 반전한다.
+  const neck = [
+    { say: '목 스트레칭부터 시작할게요. 어깨에 힘을 빼세요.', pose: 'rest', hold: 4 },
+    { say: '고개를 천천히 왼쪽으로 기울여 주세요.', pose: 'tilt', hold: 8 },
+    { say: '이제 반대쪽이에요. 오른쪽으로 천천히.', pose: '-tilt', hold: 8 },
+    { say: '한 번 더 왼쪽으로.', pose: 'tilt', hold: 6 },
+    { say: '오른쪽으로.', pose: '-tilt', hold: 6 },
 
+    { say: '목 돌리기예요. 턱을 살짝 숙여 왼쪽으로 반원을 그려요.', frames: ['-tilt', 'turn', 'down', '-turn', 'tilt'], hold: 7 },
+    { say: '이번에는 오른쪽으로 천천히 돌아오세요.', frames: ['tilt', '-turn', 'down', 'turn', '-tilt', 'rest'], hold: 7 }
+  ];
+  const shoulders = { f: [
     { say: '다음은 어깨 돌리기예요. 손끝을 어깨에 올려 주세요.', pose: 'shoulder1', hold: 4 },
     { say: '팔꿈치로 크게 원을 그리면서 천천히 돌립니다.', pose: 'shoulder2', hold: 3 },
     { pose: 'shoulder3', hold: 3 },
@@ -62,38 +80,31 @@
     { pose: 'shoulder3', hold: 3 },
     { pose: 'shoulder2', hold: 3 },
     { pose: 'shoulder1', hold: 3 },
-
-    { say: '마지막은 허리 펴기입니다. 숨을 들이마시며 두 팔을 하늘로 쭉 뻗으세요.', pose: 'back1', hold: 8 },
-    { say: '숨을 내쉬면서 팔을 천천히 내립니다.', pose: 'back2', hold: 6 },
-    { say: '한 번 더, 쭉 뻗어 올리고요.', pose: 'back1', hold: 8 },
-    { say: '잘하셨어요. 오늘도 개운하게 보내세요!', pose: 'back2', hold: 4 }
+  ], m: [
+    { say: '다음은 어깨 스트레칭이에요. 바르게 서 주세요.', pose: 'rest', hold: 3 },
+    { say: '한쪽 팔을 가슴 앞으로 가로질러 당겨 주세요.', pose: 'cross', hold: 7 },
+    { say: '반대쪽 팔도 똑같이 당겨 볼게요.', pose: '-cross', hold: 7 },
+    { say: '양손을 머리 뒤로 보내고 팔꿈치를 활짝 열어 주세요.', pose: 'behind', hold: 7 },
+    { say: '팔을 옆으로 쭉 뻗어 어깨를 활짝 폅니다.', pose: 'wide', hold: 6 },
+  ] };
+  const finish = [
+    { say: '손목 돌리기예요. 가볍게 주먹을 쥐고 바깥쪽으로 돌려요.', frames: ['up', 'out', 'lower', 'in'], rounds: 3, hold: 9 },
+    { say: '이번에는 손목을 안쪽으로 돌려요.', frames: ['up', 'in', 'lower', 'out'], rounds: 3, hold: 9 },
+    { say: '옆구리 늘리기예요. 두 팔을 머리 위로 올려 왼쪽으로 기울여요.', frames: ['reach', 'side', 'side', 'side'], hold: 8 },
+    { say: '이번에는 오른쪽으로 기울여요.', frames: ['-reach', '-side', '-side', '-side'], hold: 8 },
+    { say: '마지막은 허리 펴기입니다. 숨을 들이마시며 두 팔을 하늘로 쭉 뻗으세요.', pose: 'reach', hold: 8 },
+    { say: '숨을 내쉬면서 팔을 천천히 내립니다.', pose: 'rest', hold: 6 },
+    { say: '한 번 더, 쭉 뻗어 올리고요.', pose: 'reach', hold: 8 },
+    { say: '잘하셨어요. 오늘도 개운하게 보내세요!', pose: 'rest', hold: 4 }
   ];
-  scripts.m = [
-    { say: '목 스트레칭부터 시작할게요. 어깨에 힘을 빼세요.', pose: 'shoulder1', hold: 4 },
-    { say: '고개를 천천히 왼쪽으로 기울여 주세요.', pose: 'neck1', hold: 8 },
-    { say: '이제 반대쪽이에요. 오른쪽으로 천천히.', pose: 'neck2', hold: 8 },
-    { say: '한 번 더 왼쪽으로.', pose: 'neck1', hold: 6 },
-    { say: '오른쪽으로.', pose: 'neck2', hold: 6 },
-
-    { say: '다음은 어깨 스트레칭이에요. 바르게 서 주세요.', pose: 'shoulder1', hold: 3 },
-    { say: '한쪽 팔을 가슴 앞으로 가로질러 당겨 주세요.', pose: 'shoulder2', hold: 7 },
-    { say: '반대쪽 팔도 똑같이 당겨 볼게요.', pose: 'shoulder3', hold: 7 },
-    { say: '양손을 머리 뒤로 보내고 팔꿈치를 활짝 열어 주세요.', pose: 'shoulder4', hold: 7 },
-    { say: '팔을 옆으로 쭉 뻗어 어깨를 활짝 폅니다.', pose: 'shoulder5', hold: 6 },
-
-    { say: '마지막은 허리 펴기입니다. 숨을 들이마시며 두 팔을 하늘로 쭉 뻗으세요.', pose: 'back1', hold: 8 },
-    { say: '숨을 내쉬면서 팔을 천천히 내립니다.', pose: 'back2', hold: 6 },
-    { say: '한 번 더, 쭉 뻗어 올리고요.', pose: 'back1', hold: 8 },
-    { say: '잘하셨어요. 오늘도 개운하게 보내세요!', pose: 'back2', hold: 4 }
-  ];
-  let script = scripts.f;
-
-  let g = 'f'; // 성별 접두사 (run()에서 설정을 읽어 갱신)
-  const poseSrc = (n) => 'assets/' + g + '_' + n + '.png';
+  let g = 'f';
+  let outfit = 'sport';
+  const poseSrc = name => 'assets/' + outfit + '/' + g + '_' + name.replace(/^-/, '') + '.png';
 
   // ══ 음성: 녹음 파일(assets/voice_성별/NN.mp3)이 있으면 재생, 없으면 내장 음성 ══
   let sayIdx = 0;
   function say(text) {
+    if (g === 'f') return speak(text);
     sayIdx++;
     const n = String(sayIdx).padStart(2, '0');
     const audio = new Audio('assets/voice_' + g + '/' + n + '.mp3');
@@ -126,16 +137,17 @@
   // ══ 크로스페이드 포즈 전환 ══
   const imgA = document.getElementById('imgA');
   const imgB = document.getElementById('imgB');
-  let frontIsA = true;
+  const stage = document.querySelector('.stage');
+  let front = imgA;
   function setPose(name) {
-    const front = frontIsA ? imgA : imgB;
-    const back = frontIsA ? imgB : imgA;
-    if (front.src.includes(g + '_' + name + '.png')) return;
-    back.src = poseSrc(name);
-    back.onerror = () => { g = 'f'; back.src = poseSrc(name); }; // 남자 이미지 없으면 여자로
-    back.style.opacity = 1;
+    if (front.dataset.pose === name) return;
+    const next = front === imgA ? imgB : imgA;
+    next.dataset.pose = name;
+    next.src = poseSrc(name);
+    next.style.transform = name.startsWith('-') ? 'scaleX(-1)' : 'none';
+    next.style.opacity = 1;
     front.style.opacity = 0;
-    frontIsA = !frontIsA;
+    front = next;
   }
 
   // ══ 수업 진행 ══
@@ -146,21 +158,39 @@
 
   async function run() {
     const st = await window.api.getState();
-    g = st.gender || 'f';
-    script = scripts[g] || scripts.f;
-    imgA.src = poseSrc('neck1');
-    imgB.src = poseSrc('neck2');
-    // 이미지 미리 로드 (교체 시 깜빡임 방지)
-    [...new Set(script.map(s => s.pose))].forEach(n => { new Image().src = poseSrc(n); });
-    await sleep(600); // 음성 목록 로드 대기
+    g = st.gender === 'm' ? 'm' : 'f';
+    outfit = st.outfit || 'sport';
+    for (const img of [imgA, imgB]) {
+      img.dataset.gender = g;
+      img.dataset.outfit = outfit;
+    }
+    const script = [...neck, ...shoulders[g], ...finish];
+    const sources = script.flatMap(step => step.frames || [step.pose]).map(poseSrc);
+    for (const src of new Set(sources)) new Image().src = src;
+    setPose('rest');
+    await sleep(600);
     for (const step of script) {
       if (stopped) return;
-      if (step.say) { lineEl.textContent = step.say; say(step.say); }
-      setPose(step.pose);
-      for (let s = step.hold; s > 0; s--) {
+      if (step.say) {
+        lineEl.textContent = step.say;
+        // 새 동작은 내장 음성으로 읽어 기존 녹음 번호를 유지한다.
+        if (step.frames) speak(step.say);
+        else say(step.say);
+      }
+      if (step.rounds) stage.dataset.spin = step.frames[1];
+      else delete stage.dataset.spin;
+      const frames = step.frames || [step.pose];
+      const total = frames.length * (step.rounds || 1);
+      const start = performance.now();
+      for (let i = 0; i < total; i++) {
         if (stopped) return;
-        countEl.textContent = s;
-        await sleep(1000);
+        setPose(frames[i % frames.length]);
+        const end = start + step.hold * 1000 * (i + 1) / total;
+        while (!stopped && performance.now() < end) {
+          const elapsed = performance.now() - start;
+          countEl.textContent = step.hold - Math.floor(elapsed / 1000);
+          await sleep(Math.min(end - start - elapsed, 1000 - elapsed % 1000));
+        }
       }
     }
     countEl.textContent = '';

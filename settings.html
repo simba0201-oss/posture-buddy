@@ -2,6 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
+<link rel="stylesheet" href="assets/figure.css">
 <title>Posture Buddy 설정</title>
 <style>
   :root { --alpha: 0.85; } /* 카드 불투명도 (슬라이더로 조절) */
@@ -38,6 +39,17 @@
   .custom input { width: 60px; padding: 6px; border: 1px solid #ccc; border-radius: 6px; text-align: center; }
   .row { font-size: 13px; margin-bottom: 14px; text-align: left; }
   .row input[type="range"] { width: 100%; margin-top: 4px; }
+  .outfits { display: flex; gap: 8px; margin: 6px 0 0; }
+  .outfits label {
+    flex: 1; display: flex; align-items: center; justify-content: center;
+    gap: 4px; border: 1px solid #ccd2dd; border-radius: 10px;
+    background: #ffffffbf; cursor: pointer; padding: 4px 0;
+  }
+  .outfits label:has(:checked) {
+    background: #edf3ff; border-color: #4a7cff; color: #234ba6; font-weight: 600;
+  }
+  .outfits img { width: 44px; height: 100px; object-fit: cover; -webkit-user-drag: none; }
+  .outfits input { margin: 0; accent-color: #4a7cff; }
   #remain { font-size: 34px; font-weight: 700; margin: 6px 0 16px; font-variant-numeric: tabular-nums; }
   #remain.off { color: #aaa; }
   #toggle {
@@ -70,6 +82,13 @@
     캐릭터:
     <label><input type="radio" name="gender" value="f" checked> 여자</label>
     <label style="margin-left:10px;"><input type="radio" name="gender" value="m"> 남자</label>
+  </div>
+  <div class="row" role="radiogroup" aria-labelledby="outfitTitle">
+    <span id="outfitTitle">운동복</span>
+    <div class="outfits">
+      <label><input type="radio" name="outfit" value="sport" checked><img alt="">스포츠</label>
+      <label><input type="radio" name="outfit" value="yoga"><img alt="">요가</label>
+    </div>
   </div>
   <div class="row">
     <label><input type="checkbox" id="peekOn"> 캐릭터 깜짝 등장 (빼꼼)</label>
@@ -147,9 +166,22 @@
 
   autoEl.addEventListener('change', () => window.api.setAutoLaunch(autoEl.checked));
 
-  // 성별 선택
+  const outfits = document.querySelectorAll('input[name=outfit]');
+  function previewOutfits(gender) {
+    for (const radio of outfits) {
+      const img = radio.nextElementSibling;
+      img.className = 'figure';
+      img.dataset.gender = gender;
+      img.dataset.outfit = radio.value;
+      img.src = 'assets/' + radio.value + '/' + gender + '_rest.png';
+    }
+  }
   document.querySelectorAll('input[name=gender]').forEach(r =>
-    r.addEventListener('change', () => window.api.setGender(r.value)));
+    r.addEventListener('change', () => {
+      previewOutfits(r.value);
+      window.api.setGender(r.value);
+    }));
+  outfits.forEach(r => r.addEventListener('change', () => window.api.setOutfit(r.value)));
 
   // 빼꼼 설정
   const peekOn = document.getElementById('peekOn');
@@ -186,6 +218,8 @@
     peekMin.disabled = !st.peekEnabled;
     const gr = document.querySelector('input[name=gender][value="' + (st.gender || 'f') + '"]');
     if (gr) gr.checked = true;
+    outfits.forEach(r => r.checked = r.value === st.outfit);
+    previewOutfits(st.gender);
   });
 </script>
 </body>
