@@ -9,7 +9,7 @@ let exerciseWin = null;
 
 // ── 설정 저장/불러오기 (앱 전용 폴더에 settings.json으로 기억) ──
 const SETTINGS_PATH = path.join(app.getPath('userData'), 'settings.json');
-let settings = { intervalMinutes: 30, running: false, autoLaunch: false, panelOpacity: 85, peekEnabled: true, peekMinutes: 20, gender: 'f' };
+let settings = { intervalMinutes: 30, running: false, autoLaunch: false, panelOpacity: 85, peekEnabled: true, peekMinutes: 20, gender: 'f', outfit: 'sport' };
 
 function loadSettings() {
   try {
@@ -188,7 +188,7 @@ function openSettings() {
   }
   settingsWin = new BrowserWindow({
     width: 320,
-    height: 560,
+    height: Math.min(670, screen.getPrimaryDisplay().workArea.height),
     resizable: false,
     transparent: true,            // 배경화면이 비치는 완전 투명
     frame: false,                 // 제목 표시줄 제거 (닫기 버튼은 직접 제공)
@@ -222,6 +222,12 @@ ipcMain.handle('set-gender', (e, v) => {
   if (v === 'f' || v === 'm') { settings.gender = v; saveSettings(); } // 입력 검증
   return { ok: true };
 });
+ipcMain.handle('set-outfit', (e, outfit) => {
+  if (outfit !== 'sport' && outfit !== 'yoga') return { ok: false };
+  settings.outfit = outfit;
+  saveSettings();
+  return { ok: true };
+});
 ipcMain.handle('set-peek', (e, opt) => {
   settings.peekEnabled = !!opt.enabled;
   const m = Number(opt.minutes);
@@ -245,7 +251,8 @@ ipcMain.handle('get-state', () => ({
   panelOpacity: settings.panelOpacity,
   peekEnabled: settings.peekEnabled,
   peekMinutes: settings.peekMinutes,
-  gender: settings.gender,
+  gender: settings.gender === 'm' ? 'm' : 'f',
+  outfit: settings.outfit === 'yoga' ? 'yoga' : 'sport',
   remainMs: targetTime ? Math.max(0, targetTime - Date.now()) : null
 }));
 ipcMain.handle('set-autolaunch', (e, on) => {

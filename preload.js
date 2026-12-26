@@ -12,5 +12,6 @@ contextBridge.exposeInMainWorld('api', {
   setOpacity: (v) => ipcRenderer.invoke('set-opacity', v),
   closePeek: () => ipcRenderer.invoke('close-peek'),
   setPeek: (opt) => ipcRenderer.invoke('set-peek', opt),
-  setGender: (v) => ipcRenderer.invoke('set-gender', v)
+  setGender: (v) => ipcRenderer.invoke('set-gender', v),
+  setOutfit: (v) => ipcRenderer.invoke('set-outfit', v)
 });
