@@ -1,0 +1,8 @@
+/* 전신 기준 사진의 폭/키는 여성 243/918, 남성 287/948.
+   800×900 자세 그림의 투명 여백을 제외하고 발끝을 기준으로 맞춘다. */
+.figure {
+  transform-origin: 50% 98.6%;
+  scale: .92 .968;
+}
+.figure[data-gender="m"] { scale: .938 1; }
+.figure[data-outfit="yoga"] { --foot-offset: .45%; }

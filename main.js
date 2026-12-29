@@ -9,7 +9,7 @@ let exerciseWin = null;
 
 // ── 설정 저장/불러오기 (앱 전용 폴더에 settings.json으로 기억) ──
 const SETTINGS_PATH = path.join(app.getPath('userData'), 'settings.json');
-let settings = { intervalMinutes: 30, running: false, autoLaunch: false, panelOpacity: 85, peekEnabled: true, peekMinutes: 20, gender: 'f' };
+let settings = { intervalMinutes: 30, running: false, autoLaunch: false, panelOpacity: 85, peekEnabled: true, peekMinutes: 20, gender: 'f', outfit: 'sport' };
 
 function loadSettings() {
   try {
@@ -87,7 +87,7 @@ function fireAlert() {
 let trayIcon = null;
 let spinFrames = [], spinTimer = null, spinIdx = 0;
 
-// 체조 시간 동안 발레리나 피루엣 회전
+// 체조 시간 동안 팔을 내렸다 위로 뻗는 움직임
 function startTraySpin() {
   if (spinTimer || spinFrames.length === 0) return;
   spinTimer = setInterval(() => tray.setImage(spinFrames[spinIdx++ % spinFrames.length]), 500);
@@ -104,7 +104,7 @@ let peekTimer = null;
 
 function schedulePeek() {
   clearTimeout(peekTimer);
-  if (!settings.peekEnabled) return; // 설정에서 껐으면 안 나옴
+  if (targetTime === null || !settings.peekEnabled) return; // 정지했거나 설정에서 껐으면 안 나옴
   const base = settings.peekMinutes * 60 * 1000;
   const delay = base * (0.8 + Math.random() * 0.4); // 설정 간격 ±20% 랜덤
   peekTimer = setTimeout(openPeek, delay);
@@ -153,6 +153,11 @@ function openPeek() {
   peekWin.on('closed', schedulePeek); // 끝나면 다음 빼꼼 예약
 }
 
+// 빼꼼이 떠 있는 동안 설정에서 캐릭터나 옷을 바꾸면, 바뀐 모습으로 다시 올라온다
+function refreshPeek() {
+  if (peekWin && !peekWin.isDestroyed()) peekWin.webContents.reload();
+}
+
 ipcMain.handle('close-peek', () => {
   if (peekWin && !peekWin.isDestroyed()) peekWin.close();
   return { ok: true };
@@ -188,7 +193,7 @@ function openSettings() {
   }
   settingsWin = new BrowserWindow({
     width: 320,
-    height: 560,
+    height: Math.min(670, screen.getPrimaryDisplay().workArea.height),
     resizable: false,
     transparent: true,            // 배경화면이 비치는 완전 투명
     frame: false,                 // 제목 표시줄 제거 (닫기 버튼은 직접 제공)
@@ -219,7 +224,14 @@ ipcMain.handle('skip-today', () => {
   return { ok: true };
 });
 ipcMain.handle('set-gender', (e, v) => {
-  if (v === 'f' || v === 'm') { settings.gender = v; saveSettings(); } // 입력 검증
+  if (v === 'f' || v === 'm') { settings.gender = v; saveSettings(); refreshPeek(); } // 입력 검증
+  return { ok: true };
+});
+ipcMain.handle('set-outfit', (e, outfit) => {
+  if (!['sport', 'yoga', 'white'].includes(outfit)) return { ok: false };
+  settings.outfit = outfit;
+  saveSettings();
+  refreshPeek();
   return { ok: true };
 });
 ipcMain.handle('set-peek', (e, opt) => {
@@ -245,7 +257,8 @@ ipcMain.handle('get-state', () => ({
   panelOpacity: settings.panelOpacity,
   peekEnabled: settings.peekEnabled,
   peekMinutes: settings.peekMinutes,
-  gender: settings.gender,
+  gender: settings.gender === 'm' ? 'm' : 'f',
+  outfit: ['yoga', 'white'].includes(settings.outfit) ? settings.outfit : 'sport',
   remainMs: targetTime ? Math.max(0, targetTime - Date.now()) : null
 }));
 ipcMain.handle('set-autolaunch', (e, on) => {
@@ -260,11 +273,11 @@ app.whenReady().then(() => {
 
   loadSettings();
 
-  // 요가 실루엣 템플릿 아이콘 (Mac이 라이트/다크 모드 색을 자동 전환)
-  trayIcon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'yogaframe_0.png')); // 요가 차렷 자세, @2x 자동 인식
+  // 기지개 실루엣 템플릿 아이콘 (Mac이 라이트/다크 모드 색을 자동 전환)
+  trayIcon = nativeImage.createFromPath(path.join(__dirname, 'assets', 'stretch.png')); // 기지개 자세(앱 아이콘과 같음), @2x 자동 인식
   trayIcon.setTemplateImage(true);
   for (let i = 0; i < 8; i++) {
-    const f = nativeImage.createFromPath(path.join(__dirname, 'assets', `yogaframe_${i}.png`));
+    const f = nativeImage.createFromPath(path.join(__dirname, 'assets', `stretch_${i}.png`));
     f.setTemplateImage(true);
     spinFrames.push(f);
   }

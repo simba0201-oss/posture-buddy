@@ -1,6 +1,6 @@
 {
   "name": "posture-buddy",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "허리 펴기 알림 + 체조 캐릭터",
   "main": "main.js",
   "scripts": {
